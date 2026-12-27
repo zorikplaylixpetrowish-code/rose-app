@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>для тебе кохана вікуся 🌸</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #070306;
+      --bg-glow: rgba(210, 32, 82, 0.20);
+      --surface: rgba(18, 12, 18, 0.78);
+      --surface-border: rgba(255, 160, 190, 0.16);
+      --text: #fff2f6;
+      --muted: rgba(255, 224, 235, 0.62);
+      --accent: #ff4d84;
+      --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      user-select: none;
+    }
+
+    /* Фонове м'яке світіння */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 32% 44%, rgba(225, 36, 92, 0.18), transparent 46%),
+        radial-gradient(circle at 76% 46%, rgba(255, 64, 120, 0.13), transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(120, 14, 48, 0.22), transparent 55%),
+        var(--bg);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Головна сцена застосунку */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+      z-index: 1;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.55s ease;
+    }
+
+    #app.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Верхній рядок */
+    .topbar {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 5;
+    }
+
+    .title-pill {
+      font-size: clamp(14px, 3.8vw, 18px);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      text-shadow: 0 0 18px rgba(255, 77, 132, 0.45);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Полотно для 3D ASCII сцени */
+    #stageWrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 640px;
+      min-height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #sceneCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Вікно коду bloom.py — main() */
+    .code-window {
+      width: 100%;
+      max-width: 560px;
+      border-radius: 14px;
+      background: rgba(12, 10, 14, 0.84);
+      border: 1px solid rgba(255, 190, 210, 0.14);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(255, 50, 110, 0.08);
+      backdrop-filter: blur(12px);
+      overflow: hidden;
+      z-index: 4;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .code-window.hidden {
+      display: none;
+    }
+
+    .code-header {
+      height: 30px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    .dot.r { background: #ff5f57; }
+    .dot.y { background: #febc2e; }
+    .dot.g { background: #28c840; }
+
+    .code-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 6px;
+    }
+    .code-close:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+    .code-body {
+      height: 108px;
+      overflow: hidden;
+      padding: 8px 12px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.55;
+      color: #d8c8d4;
+      position: relative;
+    }
+
+    .code-scroll {
+      transition: transform 0.35s ease;
+    }
+
+    .code-line {
+      white-space: pre;
+      padding: 0 4px;
+      border-radius: 4px;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .code-line.active {
+      background: rgba(255, 77, 132, 0.16);
+      color: #ffd6e3;
+    }
+
+    .kw { color: #ff7ab0; }
+    .fn { color: #ffd166; }
+    .str { color: #7ae582; }
+    .num { color: #8ecae6; }
+    .cm { color: #7f6f7b; }
+
+    .code-chip {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--surface-border);
+      background: rgba(18, 12, 18, 0.8);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      z-index: 4;
+    }
+    .code-chip.visible { display: inline-flex; }
+
+    /* Екран-прев'ю у стилі Telegram повідомлення */
+    #previewScreen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 10;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 64, 120, 0.16), transparent 52%),
+        #070407;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    #previewScreen.hidden {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+
+    .tg-card {
+      width: 100%;
+      max-width: 310px;
+      border-radius: 18px;
+      background: rgba(30, 26, 33, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+      padding: 14px;
+      backdrop-filter: blur(16px);
+    }
+
+    .tg-msg-text {
+      font-size: 16px;
+      color: #fff;
+      line-height: 1.4;
+      margin-bottom: 4px;
+    }
+
+    .tg-meta {
+      text-align: right;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.42);
+      margin-bottom: 10px;
+    }
+
+    .tg-open-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s, transform 0.14s;
+    }
+
+    .tg-open-btn:hover {
+      background: rgba(255, 77, 132, 0.32);
+    }
+
+    .tg-open-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Модалка налаштувань */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 340px;
+      border-radius: 16px;
+      background: #141016;
+      border: 1px solid var(--surface-border);
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal h3 {
+      font-size: 16px;
+      margin-bottom: 14px;
+      font-weight: 600;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .btn:active { transform: scale(0.97); }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: rgba(25, 20, 28, 0.94);
+      border: 1px solid rgba(255, 130, 170, 0.35);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 30;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient"></div>
+
+  <!-- Екран предпросмотру у стилі Telegram -->
+  <div id="previewScreen">
+    <div class="tg-card">
+      <div class="tg-msg-text" id="previewMsgText">для тебе кохана вікуся 🌸</div>
+      <div class="tg-meta">09:03 ✓✓</div>
+      <button class="tg-open-btn" id="openBtn" type="button">
+        <span>Відкрити</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Головний екран із 3D ASCII-тюльпаном і сердечком -->
+  <div id="app">
+    <div class="topbar">
+      <div class="title-pill" id="titleText">для тебе кохана вікуся:</div>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Налаштування">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div id="stageWrap">
+      <canvas id="sceneCanvas"></canvas>
+    </div>
+
+    <button class="code-chip" id="codeChip" type="button">● bloom.py</button>
+
+    <div class="code-window" id="codeWindow">
+      <div class="code-header">
+        <div class="dots">
+          <span class="dot r"></span>
+          <span class="dot y"></span>
+          <span class="dot g"></span>
+          <span style="margin-left: 6px;">bloom.py — main()</span>
+        </div>
+        <button class="code-close" id="codeClose" type="button" aria-label="Згорнути">×</button>
+      </div>
+      <div class="code-body">
+        <div class="code-scroll" id="codeScroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Налаштування -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3>Налаштування</h3>
+      <div class="field">
+        <label for="inputTitle">Заголовок зверху</label>
+        <input id="inputTitle" type="text" maxlength="48" />
+      </div>
+      <div class="field">
+        <label for="inputWord">Символи всередині пелюсток</label>
+        <input id="inputWord" type="text" maxlength="20" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="backPreviewBtn" type="button">Екран «Відкрити»</button>
+        <button class="btn" id="copyLinkBtn" type="button">Скопіювати</button>
+        <button class="btn primary" id="saveSettingsBtn" type="button">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      // Безпечна ініціалізація Telegram WebApp (якщо відкрито всередині Telegram)
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      const inTelegram = Boolean(tg && tg.initData && tg.initData.length > 0);
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (tg.setHeaderColor) tg.setHeaderColor('#070306');
+          if (tg.setBackgroundColor) tg.setBackgroundColor('#070306');
+        } catch (_) {}
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const state = {
+        title: params.get('title') || 'для тебе кохана вікуся:',
+        word: (params.get('word') || 'ВІКУСЯ❤').replace(/\s+/g, '') || 'ВІКУСЯ❤',
+        direct: params.get('direct') === '1' || inTelegram,
+      };
+
+      const previewScreen = document.getElementById('previewScreen');
+      const previewMsgText = document.getElementById('previewMsgText');
+      const openBtn = document.getElementById('openBtn');
+      const app = document.getElementById('app');
+      const titleText = document.getElementById('titleText');
+      const stageWrap = document.getElementById('stageWrap');
+      const canvas = document.getElementById('sceneCanvas');
+      const ctx = canvas.getContext('2d');
+      const codeWindow = document.getElementById('codeWindow');
+      const codeClose = document.getElementById('codeClose');
+      const codeChip = document.getElementById('codeChip');
+      const codeScroll = document.getElementById('codeScroll');
+      const settingsBtn = document.getElementById('settingsBtn');
+      const modalBackdrop = document.getElementById('modalBackdrop');
+      const inputTitle = document.getElementById('inputTitle');
+      const inputWord = document.getElementById('inputWord');
+      const backPreviewBtn = document.getElementById('backPreviewBtn');
+      const copyLinkBtn = document.getElementById('copyLinkBtn');
+      const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+      const toast = document.getElementById('toast');
+
+      // Offscreen полотно для чіткого рендеру і свічення
+      const sharpCanvas = document.createElement('canvas');
+      const sCtx = sharpCanvas.getContext('2d');
+
+      function applyText() {
+        titleText.textContent = state.title;
+        previewMsgText.textContent = state.title.replace(/:$/, '') + ' 🌸';
+        document.title = state.title.replace(/:$/, '') + ' 🌸';
+      }
+      applyText();
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      // Наповнення вікна коду bloom.py
+      const CODE_LINES = [
+        '<span class="kw">def</span> <span class="fn">tulip_petal</span>(i, u, v, open_amt):',
+        '    phi = <span class="num">2</span> * math.pi * i / <span class="num">6</span>',
+        '    flare = (<span class="num">0.42</span> <span class="kw">if</span> i % <span class="num">2</span> <span class="kw">else</span> <span class="num">0.62</span>) * open_amt',
+        '    radius = goblet(u) + unfurl(u) * flare',
+        '    <span class="kw">return</span> rotate_y(phi, radius, u, v)',
+        '',
+        '<span class="kw">def</span> <span class="fn">shade</span>(normal, is_rim, rib):',
+        '    diff = max(<span class="num">0.0</span>, dot(normal, LIGHT))',
+        '    rim = <span class="num">0.35</span> <span class="kw">if</span> is_rim <span class="kw">else</span> <span class="num">0.0</span>',
+        '    <span class="kw">return</span> clamp(<span class="num">0.14</span> + <span class="num">0.72</span> * diff + rim + rib)',
+        '',
+        '<span class="kw">def</span> <span class="fn">draw_heart</span>(screen, x0, y0, pulse):',
+        '    <span class="kw">for</span> t <span class="kw">in</span> grid(<span class="num">48</span>):',
+        '        hx = <span class="num">16</span> * sin(t) ** <span class="num">3</span> * pulse',
+        '        hy = (<span class="num">13</span>*cos(t) - <span class="num">5</span>*cos(<span class="num">2</span>*t) - <span class="num">2</span>*cos(<span class="num">3</span>*t))',
+        '        screen.put(x0 + hx, y0 - hy, <span class="str">"❤"</span>)',
+        '',
+        '<span class="kw">def</span> <span class="fn">dissolve</span>(particles, dt):',
+        '    <span class="kw">for</span> p <span class="kw">in</span> particles:',
+        '        p.x += p.vx * dt; p.y += p.vy * dt',
+        '        p.alpha -= dt * <span class="num">0.42</span>',
+        '',
+        '<span class="kw">def</span> <span class="fn">main</span>():',
+        '    screen = Screen(title=<span class="str">"для тебе кохана вікуся:"</span>)',
+        '    <span class="kw">while</span> screen.open:',
+        '        t = screen.time % <span class="num">15.0</span>',
+        '        <span class="fn">render</span>(screen, t) <span class="kw">if</span> t &lt; <span class="num">10.8</span> <span class="kw">else</span> <span class="fn">dissolve</span>(t)',
+      ];
+      codeScroll.innerHTML = CODE_LINES.map((l, idx) => `<div class="code-line" data-idx="${idx}">${l || ' '}</div>`).join('');
+      const codeLineEls = Array.from(codeScroll.querySelectorAll('.code-line'));
+
+      function updateCodeHighlight(t) {
+        let activeIdx = 0;
+        if (t < 1.8) activeIdx = 23;
+        else if (t < 5.5) activeIdx = 3;
+        else if (t < 10.8) activeIdx = 14;
+        else activeIdx = 19;
+        codeLineEls.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        const lineH = 16.2;
+        const offset = Math.max(0, (activeIdx - 2) * lineH);
+        const maxOffset = Math.max(0, CODE_LINES.length * lineH - 92);
+        codeScroll.style.transform = `translateY(-${Math.min(offset, maxOffset)}px)`;
+      }
+
+      // Допоміжні математичні функції
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const easeOutCubic = (x) => {
+        const t = clamp(x, 0, 1);
+        return 1 - Math.pow(1 - t, 3);
+      };
+      const easeInOutSine = (x) => -(Math.cos(Math.PI * clamp(x, 0, 1)) - 1) / 2;
+
+      function greenPalette(lum) {
+        const l = clamp(lum, 0, 1);
+        const r = Math.round(18 + l * 46);
+        const g = Math.round(78 + l * 138);
+        const b = Math.round(42 + l * 58);
+        return `rgb(${r},${g},${b})`;
+      }
+
+      function tulipPetalPalette(lum, isRim, isInner) {
+        const l = clamp(lum, 0, 1);
+        if (isRim) {
+          const r = Math.round(235 + l * 20);
+          const g = Math.round(115 + l * 100);
+          const b = Math.round(150 + l * 82);
+          return `rgb(${r},${g},${b})`;
+        }
+        const innerTint = isInner ? 0.88 : 1.0;
+        const r = Math.round((122 + l * 132) * innerTint);
+        const g = Math.round((14 + l * 68) * innerTint);
+        const b = Math.round((46 + l * 92) * innerTint);
+        return `rgb(${clamp(r, 0, 255)},${clamp(g, 0, 255)},${clamp(b, 0, 255)})`;
+      }
+
+      function heartPalette(lum, isRim) {
+        const l = clamp(lum, 0, 1);
+        if (isRim) {
+          return `rgb(255,${Math.round(160 + l * 70)},${Math.round(190 + l * 55)})`;
+        }
+        const r = Math.round(165 + l * 90);
+        const g = Math.round(24 + l * 82);
+        const b = Math.round(70 + l * 85);
+        return `rgb(${r},${g},${b})`;
+      }
+
+      // Розміри та сітка ASCII
+      let stageW = 360;
+      let stageH = 360;
+      let dpr = 1;
+      let cols = 88;
+      let rows = 62;
+      let cellW = 5;
+      let cellH = 7.4;
+
+      function resize() {
+        const rect = stageWrap.getBoundingClientRect();
+        stageW = Math.max(240, rect.width || window.innerWidth);
+        stageH = Math.max(240, rect.height || window.innerHeight * 0.6);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.round(stageW * dpr);
+        canvas.height = Math.round(stageH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        sharpCanvas.width = Math.round(stageW * dpr);
+        sharpCanvas.height = Math.round(stageH * dpr);
+        sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Зберігаємо читабельну відстань між символами та вищу роздільну здатність для пари «тюльпан + сердечко»
+        const maxGridW = Math.min(stageW * 0.98, 540);
+        cols = clamp(Math.floor(maxGridW / 4.8), 78, 108);
+        cellW = maxGridW / cols;
+        cellH = cellW * 1.48;
+        rows = clamp(Math.floor((stageH * 0.96) / cellH), 50, 86);
+      }
+
+      window.addEventListener('resize', resize);
+
+      // Інтерактивний нахил мишкою / пальцем
+      let targetYaw = 0;
+      let targetPitch = 0;
+      let yawOffset = 0;
+      let pitchOffset = 0;
+
+      stageWrap.addEventListener('pointermove', (e) => {
+        const rect = stageWrap.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        targetYaw = nx * 0.65;
+        targetPitch = ny * 0.25;
+      });
+      stageWrap.addEventListener('pointerleave', () => {
+        targetYaw = 0;
+        targetPitch = 0;
+      });
+
+      // Частинки для розпаду
+      let particles = [];
+      let dissolvedInit = false;
+      let lastCells = [];
+
+      const LIGHT = { x: -0.45, y: -0.58, z: 0.68 };
+
+      function renderScene(t) {
+        yawOffset += (targetYaw - yawOffset) * 0.08;
+        pitchOffset += (targetPitch - pitchOffset) * 0.08;
+
+        const zBuf = new Float32Array(cols * rows);
+        zBuf.fill(Infinity);
+        const charBuf = new Array(cols * rows);
+        const colorBuf = new Array(cols * rows);
+
+        const gridW = cols * cellW;
+        const gridH = rows * cellH;
+        const originX = (stageW - gridW) / 2;
+        const originY = (stageH - gridH) / 2;
+
+        // Межа розділення: тюльпан ліворуч, сердечко строго праворуч (не перекриваються)
+        const dividerCol = Math.floor(cols * 0.56);
+        const tulipCenterCol = cols * 0.30;
+        const tulipBaseRow = rows * 0.45;
+        const tulipScale = Math.min(cols * 0.25, rows * 0.36);
+
+        // Чітка фаза закритого бутона (0.8..1.8s), далі плавне елегантне розкриття (1.8..6.2s)
+        const rawBloom = t < 1.8 ? 0.0 : (t - 1.8) / 4.4;
+        const bloom = easeOutCubic(rawBloom);
+        const breathe = t >= 6.2 ? Math.sin((t - 6.2) * 1.4) * 0.025 : 0;
+        const openAmt = clamp(bloom + breathe, 0.0, 0.72);
+        const fadeIn = t < 0.75 ? easeOutCubic(t / 0.75) : 1;
+
+        const rotY = yawOffset + Math.sin(t * 0.65) * 0.14;
+        const rotX = 0.22 + pitchOffset;
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+        function putCell(cx, cy, z, ch, color, maxColExclusive) {
+          const ix = Math.round(cx);
+          const iy = Math.round(cy);
+          if (ix < 0 || ix >= maxColExclusive || iy < 0 || iy >= rows) return;
+          const idx = iy * cols + ix;
+          if (z < zBuf[idx]) {
+            zBuf[idx] = z;
+            charBuf[idx] = ch;
+            colorBuf[idx] = color;
+          }
+        }
+
+        function projectTulip(x, y, z) {
+          const rx = x * cosY + z * sinY;
+          const rz = -x * sinY + z * cosY;
+          const ry = y * cosX - rz * sinX;
+          const rz2 = y * sinX + rz * cosX;
+          const persp = 3.2 / (3.2 + rz2);
+          return {
+            cx: tulipCenterCol + rx * tulipScale * persp,
+            cy: tulipBaseRow + ry * tulipScale * 0.72 * persp,
+            z: rz2,
+          };
+        }
+
+        const sway = Math.sin(t * 1.1) * 0.035;
+
+        // 1. Подовжене стебло тюльпана
+        for (let i = 0; i <= 76; i++) {
+          const u = i / 76;
+          const sy = -0.02 + u * 1.72;
+          const sx = sway * Math.pow(1 - u, 1.4) * 1.3;
+          const thickness = 0.045 + u * 0.015;
+          for (let j = -2; j <= 2; j++) {
+            const dx = (j / 2) * thickness;
+            const p = projectTulip(sx + dx, sy, -0.02);
+            const lum = 0.35 + (1 - Math.abs(j / 2)) * 0.45;
+            putCell(p.cx, p.cy, p.z + 0.25, j === 0 ? '|' : '¦', greenPalette(lum), dividerCol);
+          }
+        }
+
+        // 2. Чотири широкі вигнуті листки на різній висоті стебла
+        const leafConfigs = [
+          { side: -1, baseY: 1.62, reach: 0.48, height: 1.24, width: 0.15, zOff: -0.05 },
+          { side:  1, baseY: 1.56, reach: 0.45, height: 1.16, width: 0.14, zOff: -0.04 },
+          { side: -1, baseY: 1.12, reach: 0.36, height: 0.78, width: 0.12, zOff:  0.03 },
+          { side:  1, baseY: 0.96, reach: 0.34, height: 0.72, width: 0.11, zOff:  0.04 },
+        ];
+        for (const leaf of leafConfigs) {
+          for (let ui = 0; ui <= 36; ui++) {
+            const u = ui / 36;
+            const baseX = sway * (1 - leaf.baseY / 1.72) * 0.9;
+            const lx = baseX + leaf.side * (0.04 + Math.sin(u * Math.PI * 0.78) * leaf.reach + u * 0.06);
+            const ly = leaf.baseY - u * leaf.height;
+            const halfW = Math.sin(Math.pow(u, 0.7) * Math.PI) * leaf.width;
+            for (let vi = -4; vi <= 4; vi++) {
+              const v = vi / 4;
+              const px = lx + v * halfW;
+              const pz = Math.abs(v) * 0.08 + leaf.zOff;
+              const p = projectTulip(px, ly, pz);
+              const isEdge = Math.abs(v) > 0.75;
+              const lum = isEdge ? 0.82 : 0.28 + (1 - Math.abs(v)) * 0.48;
+              const ch = isEdge ? (leaf.side < 0 ? '/' : '\\') : (v * leaf.side > 0 ? ';' : ':');
+              putCell(p.cx, p.cy, p.z + 0.18, ch, greenPalette(lum), dividerCol);
+            }
+          }
+        }
+
+        // 3. Скульптурний келихоподібний бутон тюльпана: 6 пелюсток (3 зовнішні + 3 внутрішні)
+        const petalCount = 6;
+        const uSteps = 30;
+        const vSteps = 20;
+        const budBaseY = -0.02;
+        const budHeight = 1.08;
+        const stemTopX = sway * 1.3;
+        const word = state.word;
+
+        for (let pIdx = 0; pIdx < petalCount; pIdx++) {
+          const isInner = pIdx % 2 === 1;
+          const basePhi = (pIdx * Math.PI) / 3;
+          const layerScale = isInner ? 0.84 : 1.0;
+          const layerLift = isInner ? 0.05 : 0.0;
+          // Помірний кут розкриття: елегантна чаша тюльпана без вивертання навиворіт
+          const flareAngle = (isInner ? 0.42 : 0.62) * openAmt;
+
+          for (let ui = 0; ui <= uSteps; ui++) {
+            const u = ui / uSteps;
+            const budRadius = (0.09 + Math.sin(Math.pow(u, 0.74) * Math.PI * 0.92) * 0.29 * layerScale);
+            const unfurl = Math.pow(Math.max(0, u - 0.22) / 0.78, 1.75) * flareAngle;
+            const tipCurl = Math.pow(Math.max(0, u - 0.72) / 0.28, 2.0) * 0.09 * openAmt;
+            const radius = budRadius + unfurl * 0.48 + tipCurl;
+
+            // Чітке розділення пелюсток із видимими проміжками біля країв
+            const widthEnv = Math.sin(Math.pow(u, 0.62) * Math.PI * 0.94);
+            const maxSpan = (Math.PI / 3.35) * (isInner ? 0.78 : 0.86) * (0.28 + 0.72 * widthEnv);
+
+            // Кінчики пелюсток лише злегка розходяться убік, зберігаючи висоту бутона
+            const py = budBaseY - u * budHeight * (isInner ? 0.96 : 1.0) - layerLift + unfurl * 0.20 + tipCurl * 0.16;
+
+            for (let vi = 0; vi <= vSteps; vi++) {
+              const v = (vi / vSteps) * 2 - 1;
+              const phi = basePhi + v * maxSpan;
+              const cup = (1 - v * v) * 0.045 * layerScale;
+              const rFinal = radius + cup;
+              const px = stemTopX + Math.cos(phi) * rFinal;
+              const pz = Math.sin(phi) * rFinal;
+
+              const nx = Math.cos(phi) * 0.85;
+              const ny = -0.25 + (1 - u) * 0.35;
+              const nz = Math.sin(phi) * 0.85;
+              const nLen = Math.hypot(nx, ny, nz) || 1;
+              const diff = Math.max(0, (nx * LIGHT.x + ny * LIGHT.y + nz * LIGHT.z) / nLen);
+
+              const isRim = Math.abs(v) > 0.86 || u > 0.94;
+              const rib = Math.pow(Math.abs(Math.sin(v * Math.PI * 3)), 6) * 0.14;
+              const innerShade = isInner ? 0.0 : -0.05;
+              const lum = clamp(0.16 + diff * 0.74 + (isRim ? 0.32 : 0) + rib + innerShade, 0.08, 1);
+
+              const p = projectTulip(px, py, pz);
+              const ch = isRim ? '✦' : word[(ui + vi + pIdx) % word.length];
+              putCell(p.cx, p.cy, p.z, ch, tulipPetalPalette(lum, isRim, isInner), dividerCol);
+            }
+          }
+        }
+
+        // 4. Об'ємне 3D ASCII-сердечко строго праворуч (починає проявлятися, коли тюльпан розкрився)
+        if (t >= 5.5) {
+          const heartAppear = easeInOutSine((t - 5.5) / 1.4);
+          const pulse = 1 + Math.sin((t - 5.5) * 4.4) * 0.075;
+          const heartCenterCol = cols * 0.76;
+          const heartCenterRow = rows * 0.44;
+          const heartScale = Math.min(cols * 0.0115, rows * 0.0155) * pulse * (0.4 + 0.6 * heartAppear);
+
+          for (let layer = 0; layer <= 8; layer++) {
+            const fill = layer / 8;
+            const steps = Math.max(20, Math.floor(64 * fill));
+            for (let i = 0; i < steps; i++) {
+              const a = (i / steps) * Math.PI * 2;
+              const hx = 16 * Math.pow(Math.sin(a), 3);
+              const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+              const px = hx * fill * heartScale;
+              const py = hy * fill * heartScale * 0.78;
+              const col = heartCenterCol + px;
+              const row = heartCenterRow + py;
+              if (col <= dividerCol + 1) continue;
+
+              const ix = Math.round(col);
+              const iy = Math.round(row);
+              if (ix < dividerCol + 1 || ix >= cols || iy < 0 || iy >= rows) continue;
+
+              const z = -fill * 0.2;
+              const isRim = fill > 0.86;
+              const lum = clamp((0.35 + (1 - fill) * 0.5 + (isRim ? 0.25 : 0)) * heartAppear, 0, 1);
+              const ch = isRim ? '❤' : (fill < 0.35 ? '♥' : '•');
+              const idx = iy * cols + ix;
+              if (z < zBuf[idx]) {
+                zBuf[idx] = z;
+                charBuf[idx] = ch;
+                colorBuf[idx] = heartPalette(lum, isRim);
+              }
+            }
+          }
+        }
+
+        // Малюємо чіткий буфер символів на offscreen-полотні
+        sCtx.clearRect(0, 0, stageW, stageH);
+        const fontSize = Math.max(6.8, Math.min(10.6, cellW * 1.48));
+        sCtx.font = `600 ${fontSize.toFixed(1)}px ${getComputedStyle(document.documentElement).getPropertyValue('--mono')}`;
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+
+        lastCells = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const idx = r * cols + c;
+            const ch = charBuf[idx];
+            if (!ch) continue;
+            const x = originX + (c + 0.5) * cellW;
+            const y = originY + (r + 0.5) * cellH;
+            const color = colorBuf[idx];
+            sCtx.fillStyle = color;
+            sCtx.fillText(ch, x, y);
+            lastCells.push({ x, y, ch, color });
+          }
+        }
+
+        // Переносимо на основне полотно зі свіченням
+        ctx.clearRect(0, 0, stageW, stageH);
+        ctx.save();
+        ctx.globalAlpha = fadeIn;
+        ctx.filter = 'blur(4.5px)';
+        ctx.globalCompositeOperation = 'screen';
+        ctx.drawImage(sharpCanvas, 0, 0, stageW, stageH);
+        ctx.filter = 'none';
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(sharpCanvas, 0, 0, stageW, stageH);
+        ctx.restore();
+      }
+
+      function renderDissolve(dt) {
+        if (!dissolvedInit) {
+          dissolvedInit = true;
+          particles = lastCells.map((c) => ({
+            x: c.x,
+            y: c.y,
+            ch: c.ch,
+            color: c.color,
+            vx: 22 + Math.random() * 90 + (c.x > stageW * 0.5 ? 25 : -10),
+            vy: (Math.random() - 0.5) * 45 - 12,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 1,
+          }));
+        }
+
+        ctx.clearRect(0, 0, stageW, stageH);
+        const fontSize = Math.max(6.8, Math.min(10.6, cellW * 1.48));
+        ctx.font = `600 ${fontSize.toFixed(1)}px ${getComputedStyle(document.documentElement).getPropertyValue('--mono')}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt + Math.sin(p.phase + p.x * 0.03) * 14 * dt;
+          p.alpha -= dt * 0.34;
+          if (p.alpha <= 0) continue;
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.ch, p.x, p.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Головний цикл анімації (15 секунд)
+      let running = false;
+      let startTime = 0;
+      let lastTime = 0;
+      const CYCLE = 15.0;
+
+      function loop(now) {
+        if (!running) return;
+        const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+        lastTime = now;
+        const t = ((now - startTime) / 1000) % CYCLE;
+
+        if (t < 10.8) {
+          dissolvedInit = false;
+          renderScene(t);
+        } else {
+          renderDissolve(dt);
+        }
+
+        updateCodeHighlight(t);
+        requestAnimationFrame(loop);
+      }
+
+      function startApp() {
+        previewScreen.classList.add('hidden');
+        app.classList.add('active');
+        resize();
+        running = true;
+        startTime = performance.now();
+        lastTime = startTime;
+        requestAnimationFrame(loop);
+      }
+
+      function showPreview() {
+        running = false;
+        app.classList.remove('active');
+        previewScreen.classList.remove('hidden');
+      }
+
+      // Події інтерфейсу
+      openBtn.addEventListener('click', startApp);
+      codeClose.addEventListener('click', () => {
+        codeWindow.classList.add('hidden');
+        codeChip.classList.add('visible');
+      });
+      codeChip.addEventListener('click', () => {
+        codeWindow.classList.remove('hidden');
+        codeChip.classList.remove('visible');
+      });
+
+      settingsBtn.addEventListener('click', () => {
+        inputTitle.value = state.title;
+        inputWord.value = state.word;
+        modalBackdrop.classList.add('open');
+      });
+      modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) modalBackdrop.classList.remove('open');
+      });
+      saveSettingsBtn.addEventListener('click', () => {
+        state.title = inputTitle.value.trim() || 'для тебе кохана вікуся:';
+        state.word = (inputWord.value.trim() || 'ВІКУСЯ❤').replace(/\s+/g, '');
+        applyText();
+        modalBackdrop.classList.remove('open');
+        showToast('Збережено ✨');
+      });
+      backPreviewBtn.addEventListener('click', () => {
+        modalBackdrop.classList.remove('open');
+        showPreview();
+      });
+      copyLinkBtn.addEventListener('click', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('title', state.title);
+        url.searchParams.set('word', state.word);
+        url.searchParams.set('direct', '1');
+        const temp = document.createElement('textarea');
+        temp.value = url.toString();
+        document.body.appendChild(temp);
+        temp.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(temp);
+        showToast('Посилання скопійовано 📋');
+      });
+
+      // Запуск
+      window.addEventListener('load', () => {
+        resize();
+        if (state.direct) {
+          startApp();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
